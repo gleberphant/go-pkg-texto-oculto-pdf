@@ -14,21 +14,22 @@ var (
 	regexLoadState = regexp.MustCompile(`\bQ\b`)
 
 	// 1. Modo de renderização (3 = invisível)
-	//regexTextRenderMode = regexp.MustCompile(`(\d+)\s+Tr\b`)
-	regexRenderModeInvisivel = regexp.MustCompile(`(\b[37])\s+(Tr\b)`) // Captura exatamente 3 Tr ou 7 Tr (ambos os modos invisíveis do PDF)
+	regexTextRenderMode = regexp.MustCompile(`(\d+)\s+(Tr\b)`)
+	//regexRenderModeInvisivel = regexp.MustCompile(`(\b[37])\s+(Tr\b)`) // Captura exatamente 3 Tr ou 7 Tr (ambos os modos invisíveis do PDF)
 
 	// 2. Cores de preenchimento (minúsculas) e contorno (maiúsculas)
-	//  cor no padrão RGB: 0.0 0.0 0.0 rg
+	// RGB: 0.0 0.0 0.0 rg
 	//regexCorRGB = regexp.MustCompile(`(?:^|\s)([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s+(rg)(?:\s|$)`)
 	regexCorRGB = regexp.MustCompile(`([0-9]*\.?[0-9]+)\s+([0-9]*\.?[0-9]+)\s+([0-9]*\.?[0-9]+)\s+(?:rg|RG)\b`)
 
-	//  cor no padrão CMYK
+	// CMYK: 0.0 0.0 0.0 0.0 K
+
 	//regexCorCMYK = regexp.MustCompile(`(?:^|\s)([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s+(k)(?:\s|$)`)
 	regexCorCMYK = regexp.MustCompile(`([0-9]*\.?[0-9]+)\s+([0-9]*\.?[0-9]+)\s+([0-9]*\.?[0-9]+)\s+([0-9]*\.?[0-9]+)\s+[kK]\b`)
 
-	//  cor no padrão ESCALA DE CINZA
+	// GrayScale: 0.0 g
 	//regexCorGray = regexp.MustCompile(`(?:^|\s)([0-9.]+)\s+g(?:\s|$)`)
-	regexCorCinza = regexp.MustCompile(`([0-9]*\.?[0-9]+)\s+[gG]\b`)
+	regexCorCinza = regexp.MustCompile(`([0-9]*\.?[0-9]+)\s+([gG]\b)`)
 
 	//  cor no padrão N
 	//reColorN = regexp.MustCompile(`((?:[0-9]*\.?[0-9]+\s+){1,4})(?:sc|SC|scn|SCN)\b`)
@@ -49,6 +50,7 @@ var (
 	reExtGState = regexp.MustCompile(`/([^\s/<>\[\]()#]+)\s+gs\b`)
 	reAlphaFill = regexp.MustCompile(`/ca\s+([0-9]*\.?[0-9]+)`) // No dicionário /ExtGState
 	reAlphaStrk = regexp.MustCompile(`/CA\s+([0-9]*\.?[0-9]+)`) // No dicionário /ExtGState
-	reClipPath  = regexp.MustCompile(`\bW\*?\b`)
-	reRect      = regexp.MustCompile(`(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+re\b`)
+
+	reClipPath = regexp.MustCompile(`\bW\*?\b`)
+	reRect     = regexp.MustCompile(`(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+re\b`)
 )
