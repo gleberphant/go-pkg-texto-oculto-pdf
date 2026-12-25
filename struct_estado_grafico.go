@@ -30,3 +30,17 @@ type EstadoGrafico struct {
 	TranspareciaLinha         float64
 	CTM                       [6]float64
 }
+
+func EstadoPadrao() EstadoGrafico {
+
+	return EstadoGrafico{
+		CorPreenchimento:          Rgb{1, 1, 1},
+		CorLinha:                  Rgb{1, 1, 1},
+		Fonte:                     Tf{"F1", 10},
+		RenderMode:                0,
+		TamanhoFonte:              10,
+		Luminancia:                0,
+		TranspareciaPreenchimento: 1,
+		TranspareciaLinha:         1,
+	}
+}

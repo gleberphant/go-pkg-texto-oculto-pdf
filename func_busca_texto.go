@@ -3,72 +3,43 @@ package gotextoocultopdf
 import (
 	"context"
 	"fmt"
-	"io"
 	"os"
 	"strconv"
 	"strings"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
 
 var logFile *os.File
-var arquivoPdf *model.Context
+
 var alertas []AlertaFormatacao
 
 func BuscarTextoOcultoPDF(caminho string) {
-	var err error
 	ctx := context.Background()
 
 	logFile = CriarLogPDF(caminho)
 	defer logFile.Close()
 
-	arquivoPdf, err = api.ReadContextFile(ctx, caminho)
+	arquivoPdf, err := api.ReadContextFile(ctx, caminho)
 	if err != nil {
 		fmt.Printf("error ao ler arquivo PDF")
 	}
 
 	fmt.Printf("\n Analisando arquivo %s com %d paginas", arquivoPdf.StatsFileName, arquivoPdf.PageCount)
+	var paginas []Pagina = CarregarPaginas(ctx, arquivoPdf)
 
-	//analisar cada pagina do pdf
-	for np := 1; np <= arquivoPdf.PageCount; np++ {
+	for np, pagina := range paginas {
 
 		fmt.Printf("\n ->>>Pagina  %d ", np)
 
-		// extrair conteudo da pagina
-		paginaReader, err := pdfcpu.ExtractPageContent(ctx, arquivoPdf, np)
-		if err != nil {
-			fmt.Printf("\n Error ou extrair conteudo da página %d %s", np, err.Error())
-			continue
-		}
-
-		conteudoBytes, err := io.ReadAll(paginaReader)
-		if err != nil {
-			fmt.Printf("\n Error ao extrair byter do conteudo, pagina %d %s", np, err.Error())
-			continue
-		}
-
 		// Ler linha por linha da pagina
+		linhas := strings.Split(string(pagina.ConteudoBytes), "\n")
 
-		linhas := strings.Split(string(conteudoBytes), "\n")
-
-		// cada página zera a maquina de estado grafico do PDF
+		// cada página zera a maquina de estado grafico do PDF e a pilha de estados
 		var pilhaEG []EstadoGrafico
-
-		var egAtivo = EstadoGrafico{
-			CorPreenchimento:          Rgb{1, 1, 1},
-			CorLinha:                  Rgb{1, 1, 1},
-			Fonte:                     Tf{"F1", 10},
-			RenderMode:                0,
-			TamanhoFonte:              10,
-			Luminancia:                0,
-			TranspareciaPreenchimento: 1,
-			TranspareciaLinha:         1,
-		}
+		var egAtivo = EstadoPadrao()
 
 		for nl, l := range linhas {
-
 			linha := strings.TrimSpace(l)
 			fmt.Fprintf(logFile, "\n%s", linha)
 			// se a linha estiver em branco pula para diminuir processamento
