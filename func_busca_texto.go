@@ -26,7 +26,8 @@ func BuscarTextoOcultoPDF(caminho string) {
 	}
 
 	fmt.Printf("\n Analisando arquivo %s com %d paginas", arquivoPdf.StatsFileName, arquivoPdf.PageCount)
-	var paginas []Pagina = CarregarPaginas(ctx, arquivoPdf)
+	var paginas []Pagina
+	paginas, _ = CarregarTodasPaginas(ctx, arquivoPdf)
 
 	for np, pagina := range paginas {
 
@@ -127,6 +128,15 @@ func BuscarTextoOcultoPDF(caminho string) {
 
 				//fmt.Printf("\n Page:[%d] Line[%3d] RG: %#v EG: %#v", np, nl, achou, egAtivo)
 
+			}
+
+			if achou := reExtGState.FindStringSubmatch(linha); len(achou) > 1 {
+				nomeGS := achou[1]
+				if gs, ok := pagina.EGS[nomeGS]; ok {
+					egAtivo.TranspareciaPreenchimento = float64(gs.CaPreenchimento)
+					egAtivo.TranspareciaLinha = gs.CaLinha
+					fmt.Printf("Encontado CA ExtGState %f %f", gs.CaLinha, gs.CaPreenchimento)
+				}
 			}
 
 			// QUANDO IDENTIFICAR COMANDO PARA DESENHAR TEXTO

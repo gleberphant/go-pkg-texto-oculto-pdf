@@ -16,7 +16,7 @@ type Tf struct {
 
 type ExtGState struct {
 	CaLinha         float64
-	CaPreenchimento float32
+	CaPreenchimento float64
 }
 
 type EstadoGrafico struct {
