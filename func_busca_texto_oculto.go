@@ -115,7 +115,7 @@ func BuscarTextoOcultoPDF(caminho string) {
 			}
 			// comando  cor CMYK: [0][1]0.0 [2]0.0 [3]0.0 [4]0.0 [5]rg
 			// precisa conferir se encontrou todos os valores
-			if achou := regexCorCMYK.FindStringSubmatch(linha); len(achou) > 5 {
+			if achou := regexCorCMYK.FindStringSubmatch(linha); len(achou) > 4 {
 				// extrai os canais CMYK
 				c, _ := strconv.ParseFloat(achou[1], 64)
 				m, _ := strconv.ParseFloat(achou[2], 64)
