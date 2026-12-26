@@ -6,8 +6,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-
-	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
 var logFile *os.File
@@ -20,19 +18,11 @@ func BuscarTextoOcultoPDF(caminho string) {
 	logFile = CriarLogPDF(caminho)
 	defer logFile.Close()
 
-	arquivoPdf, err := api.ReadContextFile(ctx, caminho)
-	if err != nil {
-		fmt.Printf("error ao ler arquivo PDF")
-	}
+	var pdf = NovoPDF(caminho, ctx)
 
-	fmt.Printf("\n Analisando arquivo %s com %d paginas", arquivoPdf.StatsFileName, arquivoPdf.PageCount)
-	var paginas []Pagina
-	paginas, _ = CarregarTodasPaginas(ctx, arquivoPdf)
+	for np, pagina := range pdf.Paginas {
 
-	for np, pagina := range paginas {
-
-		fmt.Printf("\n ->>>Pagina  %d ", np)
-
+		fmt.Printf("\nAnalisando página %d", np)
 		// Ler linha por linha da pagina
 		linhas := strings.Split(string(pagina.ConteudoBytes), "\n")
 
@@ -61,6 +51,19 @@ func BuscarTextoOcultoPDF(caminho string) {
 				}
 			}
 
+			// identificou aplicação de transparencia
+			if achou := reExtGState.FindStringSubmatch(linha); len(achou) > 1 {
+				chaveEGS := achou[1]
+				egs, ok := pagina.EGS[chaveEGS]
+
+				if ok {
+					egAtivo.CaPreenchimento = egs.CaPreenchimento
+					egAtivo.CaLinha = egs.CaLinha
+				}
+
+				fmt.Printf("\n Page:[%d] Line[%3d] ExtGState: %#v e %#v", np, nl, achou, egs)
+			}
+
 			// Modo de Renderização - [0]/[1]0 [2]Tr
 			// precisa conferir se encontrou todos valores
 			if achou := regexTextRenderMode.FindStringSubmatch(linha); len(achou) > 2 {
@@ -74,7 +77,7 @@ func BuscarTextoOcultoPDF(caminho string) {
 
 				tamanho, _ := strconv.ParseFloat(achou[2], 64)
 				egAtivo.Fonte = Tf{Fonte: achou[1], Tamanho: tamanho}
-				//fmt.Printf("\n Page:[%d] Line[%3d] TextFont: %#v EG: %#v", np, nl, achou, egAtivo)
+				//fmt.Printf("\n Page:[%d] Line[%3d] TextFont: %#v ", np, nl, achou)
 
 			}
 
@@ -94,7 +97,7 @@ func BuscarTextoOcultoPDF(caminho string) {
 
 			// comando  cor RGB: [0][1]0.0 [2]0.0 [3]0.0 [4]rg
 			// precisa conferir se encontrou o match completo achou[0] e os três valores RGB achou[1] achou[2] achou[3] ; por isso precisa len>3
-			if achou := regexCorRGB.FindStringSubmatch(linha); len(achou) > 4 {
+			if achou := regexCorRGB.FindStringSubmatch(linha); len(achou) > 3 {
 
 				// extrai canais de cores
 				r, _ := strconv.ParseFloat(achou[1], 64)
@@ -107,7 +110,7 @@ func BuscarTextoOcultoPDF(caminho string) {
 				// calcula valor de luminancia/tom de cinza
 				egAtivo.Luminancia = LuminanciaRGB(r, g, b)
 
-				//fmt.Printf("\n Page:[%d] Line[%3d] RG: %#v EG: %#v", np, nl, achou, egAtivo)
+				//fmt.Printf("\n Page:[%d] Line[%3d] RG: %#v ", np, nl, achou)
 
 			}
 			// comando  cor CMYK: [0][1]0.0 [2]0.0 [3]0.0 [4]0.0 [5]rg
@@ -126,17 +129,8 @@ func BuscarTextoOcultoPDF(caminho string) {
 				// calcula valor de luminancia/tom de cinza
 				egAtivo.Luminancia = LuminanciaCMYK(c, m, y, k)
 
-				//fmt.Printf("\n Page:[%d] Line[%3d] RG: %#v EG: %#v", np, nl, achou, egAtivo)
+				fmt.Printf("\n Page:[%d] Line[%3d] CMYK: %#v ", np, nl, achou)
 
-			}
-
-			if achou := reExtGState.FindStringSubmatch(linha); len(achou) > 1 {
-				nomeGS := achou[1]
-				if gs, ok := pagina.EGS[nomeGS]; ok {
-					egAtivo.TranspareciaPreenchimento = float64(gs.CaPreenchimento)
-					egAtivo.TranspareciaLinha = gs.CaLinha
-					fmt.Printf("Encontado CA ExtGState %f %f", gs.CaLinha, gs.CaPreenchimento)
-				}
 			}
 
 			// QUANDO IDENTIFICAR COMANDO PARA DESENHAR TEXTO
@@ -150,7 +144,7 @@ func BuscarTextoOcultoPDF(caminho string) {
 					alertas = append(alertas, AlertaFormatacao{
 						Pagina:    np,
 						Linha:     nl,
-						Descricao: fmt.Sprintf("Fonte Pequena [%f]: texto %s", egAtivo.TamanhoFonte, achou),
+						Descricao: fmt.Sprintf("Fonte Pequena [%f]: texto %s", egAtivo.Fonte.Tamanho, achou),
 					})
 				}
 				// 2 alerta: luminancia muito alta / cor clara
@@ -168,6 +162,15 @@ func BuscarTextoOcultoPDF(caminho string) {
 						Pagina:    np,
 						Linha:     nl,
 						Descricao: fmt.Sprintf("Modo Renderização Invisivel [%d]: texto %s ", egAtivo.RenderMode, achou),
+					})
+				}
+
+				//4 alerta : transparencia
+				if egAtivo.CaPreenchimento < 0.5 {
+					alertas = append(alertas, AlertaFormatacao{
+						Pagina:    np,
+						Linha:     nl,
+						Descricao: fmt.Sprintf("Texto Transparente [%f]: texto %s ", egAtivo.CaPreenchimento, achou),
 					})
 				}
 			}

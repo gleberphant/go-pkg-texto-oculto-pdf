@@ -3,9 +3,8 @@ package gotextoocultopdf
 import (
 	"context"
 	"fmt"
-	"io"
 
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
+	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
 
@@ -14,32 +13,20 @@ type PDF struct {
 	Paginas      []Pagina
 }
 
-func (p *PDF) CarregarPaginas(ctx context.Context) {
+func NovoPDF(caminho string, ctx context.Context) *PDF {
 
-	pageCount := p.ArquivoModel.PageCount
-	fmt.Printf("\nCarregando paginas de  %s com %d paginas", p.ArquivoModel.StatsFileName, pageCount)
-	var paginas []Pagina
-	//carregar  cada pagina do pdf
-
-	for np := 1; np <= pageCount; np++ {
-
-		fmt.Printf("\n ->>>Pagina  %d ", np)
-
-		// extrair conteudo da pagina
-		paginaReader, err := pdfcpu.ExtractPageContent(ctx, p.ArquivoModel, np)
-		if err != nil {
-			fmt.Printf("\n Error ou extrair conteudo da página %d %s", np, err.Error())
-			continue
-		}
-
-		conteudoBytes, err := io.ReadAll(paginaReader)
-		if err != nil {
-			fmt.Printf("\n Error ao extrair byter do conteudo, pagina %d %s", np, err.Error())
-			continue
-		}
-
-		paginas = append(paginas, Pagina{ConteudoBytes: conteudoBytes})
-
+	arquivo, err := api.ReadContextFile(ctx, caminho)
+	if err != nil {
+		fmt.Printf("error ao ler arquivo PDF")
 	}
-	p.Paginas = paginas
+
+	paginas, err := CarregarTodasPaginas(ctx, arquivo)
+	if err != nil {
+		fmt.Printf("error ao ler paginas PDF")
+	}
+
+	return &PDF{
+		ArquivoModel: arquivo,
+		Paginas:      paginas,
+	}
 }

@@ -20,27 +20,27 @@ type ExtGState struct {
 }
 
 type EstadoGrafico struct {
-	CorPreenchimento          Rgb
-	CorLinha                  Rgb
-	Fonte                     Tf
-	RenderMode                int
-	TamanhoFonte              float64
-	Luminancia                float64 // reune o calculo independente da forma da cor RGB, CMYK ou escala de cinza (G)
-	TranspareciaPreenchimento float64
-	TranspareciaLinha         float64
-	CTM                       [6]float64
+	CorPreenchimento Rgb
+	CorLinha         Rgb
+	Fonte            Tf
+	RenderMode       int
+	TamanhoFonte     float64
+	Luminancia       float64 // reune o calculo independente da forma da cor RGB, CMYK ou escala de cinza (G)
+	CaPreenchimento  float64
+	CaLinha          float64
+	CTM              [6]float64
 }
 
 func EstadoPadrao() EstadoGrafico {
 
 	return EstadoGrafico{
-		CorPreenchimento:          Rgb{1, 1, 1},
-		CorLinha:                  Rgb{1, 1, 1},
-		Fonte:                     Tf{"F1", 10},
-		RenderMode:                0,
-		TamanhoFonte:              10,
-		Luminancia:                0,
-		TranspareciaPreenchimento: 1,
-		TranspareciaLinha:         1,
+		CorPreenchimento: Rgb{1, 1, 1},
+		CorLinha:         Rgb{1, 1, 1},
+		Fonte:            Tf{"F1", 10},
+		RenderMode:       0,
+		TamanhoFonte:     10,
+		Luminancia:       0,
+		CaPreenchimento:  1,
+		CaLinha:          1,
 	}
 }
