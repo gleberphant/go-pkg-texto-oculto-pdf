@@ -9,7 +9,7 @@ var (
 	regexDesenhaTexto = regexp.MustCompile(`(?:\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f\s]+>|\[.*?\])\s*(?:Tj|TJ|'|")`)
 
 	// Blocos e pilha de estado gráfico
-	//reTextBlock    = regexp.MustCompile(`(?s)BT\b(.*?)\bET`)
+	reBeginText    = regexp.MustCompile(`\bBT\b`)
 	regexSaveState = regexp.MustCompile(`\bq\b`)
 	regexLoadState = regexp.MustCompile(`\bQ\b`)
 
@@ -40,17 +40,21 @@ var (
 	//regexTextFont = regexp.MustCompile(`(/\S+)\s+([0-9.]+)\s+(Tf)`)
 	regexTextFont = regexp.MustCompile(`(/[^\s/<>\[\]()#]+)\s+([0-9]*\.?[0-9]+)\s+(Tf\b)`)
 
-	// encontra o comando que muda a escala do TEXTO
-	//regexESCALA = regexp.MustCompile(`([0-9.-]+)\s+[0-9.-]+\s+[0-9.-]+\s+([0-9.-]+)\s+[0-9.-]+\s+[0-9.-]+\s+Tm`)
-	//reTextMatrix = regexp.MustCompile(`(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+Tm\b`)
-	//reTextMove   = regexp.MustCompile(`(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+T[dD]\b`)
-	//reCTM        = regexp.MustCompile(`(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+cm\b`)
+	// encontra o comando que muda a escala/posição do TEXTO e da página
+	reTextMatrix  = regexp.MustCompile(`(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+Tm\b`)
+	reTextMove    = regexp.MustCompile(`(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(T[dD])\b`)
+	reTextLeading = regexp.MustCompile(`(-?[0-9]*\.?[0-9]+)\s+TL\b`)
+	reNextLine    = regexp.MustCompile(`\bT\*`)
+	reCTM         = regexp.MustCompile(`(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+cm\b`)
 
+	regexEscalaHorizontal = regexp.MustCompile(`(-?[0-9]*\.?[0-9]+)\s+(\bTz\b)`)
+	reCharSpacing         = regexp.MustCompile(`(-?[0-9]*\.?[0-9]+)\s+Tc\b`)
 	// 4. Transparência (ExtGState) e Recorte (Clipping)
 	reExtGState = regexp.MustCompile(`/([^\s/<>\[\]()#]+)\s+gs\b`)
 	//reAlphaFill = regexp.MustCompile(`/ca\s+([0-9]*\.?[0-9]+)`) // No dicionário /ExtGState
 	//reAlphaStrk = regexp.MustCompile(`/CA\s+([0-9]*\.?[0-9]+)`) // No dicionário /ExtGState
 
-	//reClipPath = regexp.MustCompile(`\bW\*?\b`)
-	//reRect     = regexp.MustCompile(`(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+re\b`)
+	reClipPath = regexp.MustCompile(`\bW\*?\b`)
+	reRect     = regexp.MustCompile(`(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+(-?[0-9]*\.?[0-9]+)\s+re\b`)
+	reFillPath = regexp.MustCompile(`(?:^|\s)(?:f\*?|F|[bB]\*?)(?:$|\s)`)
 )

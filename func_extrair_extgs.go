@@ -5,9 +5,9 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
 
-func extrairExtGState(arquivoPdf *model.Context, attrs *model.InheritedPageAttrs) map[string]ExtGState {
+func extrairExtGState(arquivoPdf *model.Context, attrs *model.InheritedPageAttrs) map[string]extGState {
 
-	resultado := make(map[string]ExtGState)
+	resultado := make(map[string]extGState)
 
 	if attrs == nil || attrs.Resources == nil {
 		return resultado
@@ -30,9 +30,9 @@ func extrairExtGState(arquivoPdf *model.Context, attrs *model.InheritedPageAttrs
 		}
 
 		// gs padrão
-		gs := ExtGState{
-			CaLinha:         0,
-			CaPreenchimento: 0,
+		gs := extGState{
+			CaLinha:         1.0,
+			CaPreenchimento: 1.0,
 		}
 
 		if caObj, ok := gsDict.Find("ca"); ok {

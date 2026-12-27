@@ -2,10 +2,7 @@ module github.com/gleberphant/go-texto-oculto-pdf
 
 go 1.27.0
 
-require (
-	github.com/gleberphant/go-listar-arquivos v0.1.1
-	github.com/pdfcpu/pdfcpu v0.16.4
-)
+require github.com/pdfcpu/pdfcpu v0.16.4
 
 require (
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
