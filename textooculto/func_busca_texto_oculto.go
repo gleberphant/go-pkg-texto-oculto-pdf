@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gleberphant/go-pkg-texto-oculto-pdf/internal/alertas"
 	"github.com/gleberphant/go-pkg-texto-oculto-pdf/internal/cores"
@@ -31,27 +30,38 @@ func BuscarTextoOcultoPDF(caminho string, params ...ParametrosAnalise) ([]Alerta
 		cfg = params[0]
 	}
 
-	var arquivoEmTexto *os.File
-	var logResultado *os.File
+	var logVersaoPdfEmTxt *os.File
+	var logComandosEncontrados *os.File
+
 	var listaAlertas []AlertaFormatacao
 	var docPdf *pdf.PdfStruct
 	var err error
 
 	ctx := context.Background()
 
-	if cfg.GerarLog {
-		arquivoEmTexto = CriarArquivoLog(caminho)
-		datahora := time.Now().Format("d02m01y06h15m04")
-		logResultado = CriarArquivoLog("LOG-" + datahora + filepath.Base(caminho))
+	// se modo debug ahabilitao então ele gera um relatorio de todos comandos encontrados
+	// e tb um arquivo txt para conferencia
+	if cfg.Debug {
 
-		if logResultado == nil {
-			return nil, fmt.Errorf("não foi possivel criar arquivo log")
+		logComandosEncontrados, err = CriarArquivoLog(
+			"debug",
+			"ComandosEncontrados-"+filepath.Base(caminho),
+		)
+
+		if err != nil {
+			return nil, fmt.Errorf("Não foi possivel criar logComandosEncontrados : %w", err)
 		}
 
-		if arquivoEmTexto != nil {
-			defer arquivoEmTexto.Close()
+		logVersaoPdfEmTxt, err = CriarArquivoLog(
+			"debug",
+			"Prova-"+filepath.Base(caminho),
+		)
+
+		if err != nil {
+			return nil, fmt.Errorf("Não foi possivel criar versaoPdfEmTxt: %w", err)
 		}
-		defer logResultado.Close()
+		defer logVersaoPdfEmTxt.Close()
+		defer logComandosEncontrados.Close()
 	}
 
 	//carrega  o pdf e todas suas paginas
@@ -77,8 +87,8 @@ func BuscarTextoOcultoPDF(caminho string, params ...ParametrosAnalise) ([]Alerta
 		for nl, l := range linhas {
 			linha := strings.TrimSpace(l)
 
-			if arquivoEmTexto != nil {
-				fmt.Fprintf(arquivoEmTexto, "\n[%d][%d]%s", np, nl, linha)
+			if logVersaoPdfEmTxt != nil {
+				fmt.Fprintf(logVersaoPdfEmTxt, "\n[%d][%d]%s", np, nl, linha)
 			}
 
 			// se a linha estiver em branco pula para diminuir processamento
@@ -107,7 +117,9 @@ func BuscarTextoOcultoPDF(caminho string, params ...ParametrosAnalise) ([]Alerta
 
 			if achou := regex.RegexEscalaHorizontal.FindStringSubmatch(linha); len(achou) > 0 {
 				egAtivo.EscalaHorinzontal, _ = strconv.ParseFloat(achou[1], 64)
-				fmt.Fprintf(logResultado, "\n Page:[%-2d] Line[%-3d] Escala Horizontal: %#v", np, nl, achou)
+				if logComandosEncontrados != nil {
+					fmt.Fprintf(logComandosEncontrados, "\n Page:[%-2d] Line[%-3d] Escala Horizontal: %#v", np, nl, achou)
+				}
 
 			}
 
@@ -120,8 +132,9 @@ func BuscarTextoOcultoPDF(caminho string, params ...ParametrosAnalise) ([]Alerta
 			if achou := regex.RegexCTM.FindStringSubmatch(linha); len(achou) > 6 {
 				m := geometria.ParseMatriz6(achou[1:7])
 				egAtivo.CTM = geometria.MultiplicarMatrizes(m, egAtivo.CTM)
-				fmt.Fprintf(logResultado, "\n Page:[%-2d] Line[%-3d] Matriz de Transformação : %#v", np, nl, achou)
-
+				if logComandosEncontrados != nil {
+					fmt.Fprintf(logComandosEncontrados, "\n Page:[%-2d] Line[%-3d] Matriz de Transformação : %#v", np, nl, achou)
+				}
 			}
 
 			// matriz de texto: a b c d e f Tm
@@ -129,8 +142,9 @@ func BuscarTextoOcultoPDF(caminho string, params ...ParametrosAnalise) ([]Alerta
 				m := geometria.ParseMatriz6(achou[1:7])
 				egAtivo.TextMatrix = m
 				egAtivo.TextLineMatrix = m
-				fmt.Fprintf(logResultado, "\n Page:[%-2d] Line[%-3d] Matriz de Texto: %#v", np, nl, achou)
-
+				if logComandosEncontrados != nil {
+					fmt.Fprintf(logComandosEncontrados, "\n Page:[%-2d] Line[%-3d] Matriz de Texto: %#v", np, nl, achou)
+				}
 			}
 
 			// deslocamento de texto: tx ty Td / TD
@@ -144,8 +158,9 @@ func BuscarTextoOcultoPDF(caminho string, params ...ParametrosAnalise) ([]Alerta
 					egAtivo.TextLeading = -ty
 				}
 
-				fmt.Fprintf(logResultado, "\n Page:[%-2d] Line[%-3d] Deslocamento de Texto: %#v", np, nl, achou)
-
+				if logComandosEncontrados != nil {
+					fmt.Fprintf(logComandosEncontrados, "\n Page:[%-2d] Line[%-3d] Deslocamento de Texto: %#v", np, nl, achou)
+				}
 			}
 
 			// espaçamento de linha: tl TL
@@ -162,15 +177,18 @@ func BuscarTextoOcultoPDF(caminho string, params ...ParametrosAnalise) ([]Alerta
 					egAtivo.CaPreenchimento = egs.CaPreenchimento
 					egAtivo.CaLinha = egs.CaLinha
 				}
-
-				fmt.Fprintf(logResultado, "\n Page:[%d] Line[%3d] ExtGState: %#v e %#v", np, nl, achou, egs)
+				if logComandosEncontrados != nil {
+					fmt.Fprintf(logComandosEncontrados, "\n Page:[%-2d] Line[%-3d] ExtGState: %#v", np, nl, achou)
+				}
 			}
 
 			// Modo de Renderização - [0]/[1]0 [2]Tr
 			// precisa conferir se encontrou todos valores
 			if achou := regex.RegexTextRenderMode.FindStringSubmatch(linha); len(achou) > 2 {
 				egAtivo.RenderMode, _ = strconv.Atoi(achou[1])
-				fmt.Fprintf(logResultado, "\n Page:[%d] Line[%3d] Render Mode: %#v ", np, nl, achou)
+				if logComandosEncontrados != nil {
+					fmt.Fprintf(logComandosEncontrados, "\n Page:[%-2d] Line[%-3d] Render Mode: %#v ", np, nl, achou)
+				}
 			}
 
 			// comando de FONTE: [0]/[1]fonte [2]tamanho [3]Tf
@@ -179,8 +197,10 @@ func BuscarTextoOcultoPDF(caminho string, params ...ParametrosAnalise) ([]Alerta
 
 				tamanho, _ := strconv.ParseFloat(achou[2], 64)
 				egAtivo.Fonte = estadografico.TF{Fonte: achou[1], Tamanho: tamanho}
-				fmt.Fprintf(logResultado, "\n Page:[%d] Line[%3d] TextFont: %#v ", np, nl, achou)
 
+				if logComandosEncontrados != nil {
+					fmt.Fprintf(logComandosEncontrados, "\n Page:[%-2d] Line[%-3d] TextFont: %#v ", np, nl, achou)
+				}
 			}
 
 			// comando  cor Escala de Cinza: [0][1]0.0 [2]g
@@ -192,9 +212,9 @@ func BuscarTextoOcultoPDF(caminho string, params ...ParametrosAnalise) ([]Alerta
 
 				// calcula valor de luminancia/tom de cinza
 				egAtivo.Luminancia = cinza
-
-				fmt.Fprintf(logResultado, "\n Page:[%d] Line[%3d] RG: %#v EG: %#v", np, nl, achou, egAtivo)
-
+				if logComandosEncontrados != nil {
+					fmt.Fprintf(logComandosEncontrados, "\n Page:[%d] Line[%3d] RG: %#v EG: %#v", np, nl, achou, egAtivo)
+				}
 			}
 
 			// comando  cor RGB: [0][1]0.0 [2]0.0 [3]0.0 [4]rg
@@ -211,9 +231,9 @@ func BuscarTextoOcultoPDF(caminho string, params ...ParametrosAnalise) ([]Alerta
 
 				// calcula valor de luminancia/tom de cinza
 				egAtivo.Luminancia = cores.LuminanciaRGB(r, g, b)
-
-				fmt.Fprintf(logResultado, "\n Page:[%d] Line[%3d] RG: %#v ", np, nl, achou)
-
+				if logComandosEncontrados != nil {
+					fmt.Fprintf(logComandosEncontrados, "\n Page:[%d] Line[%3d] RG: %#v ", np, nl, achou)
+				}
 			}
 			// comando  cor CMYK: [0][1]0.0 [2]0.0 [3]0.0 [4]0.0 [5]rg
 			// precisa conferir se encontrou todos os valores
@@ -230,8 +250,9 @@ func BuscarTextoOcultoPDF(caminho string, params ...ParametrosAnalise) ([]Alerta
 
 				// calcula valor de luminancia/tom de cinza
 				egAtivo.Luminancia = cores.LuminanciaCMYK(c, m, y, k)
-
-				fmt.Fprintf(logResultado, "\n Page:[%d] Line[%3d] CMYK: %#v ", np, nl, achou)
+				if logComandosEncontrados != nil {
+					fmt.Fprintf(logComandosEncontrados, "\n Page:[%d] Line[%3d] CMYK: %#v ", np, nl, achou)
+				}
 			}
 
 			// QUANDO IDENTIFICAR COMANDO PARA DESENHAR TEXTO
@@ -245,35 +266,39 @@ func BuscarTextoOcultoPDF(caminho string, params ...ParametrosAnalise) ([]Alerta
 				// 1 alerta: fonte muito pequena (nominal ou após CTM/TextMatrix)
 				if egAtivo.Fonte.Tamanho < cfg.TamanhoMinimoFonte || alturaEfetiva < cfg.TamanhoMinimoFonte {
 					listaAlertas = append(listaAlertas, AlertaFormatacao{
-						Pagina:    np,
-						Linha:     nl,
-						Descricao: fmt.Sprintf("[%-40.40s]: texto %s", fmt.Sprintf("Fonte Pequena [%.4f]", alturaEfetiva), achou),
+						Pagina:      np,
+						Linha:       nl,
+						Descricao:   fmt.Sprintf("Fonte Pequena [%.4f]", alturaEfetiva),
+						TrechoLinha: fmt.Sprintf("%s", achou),
 					})
 				}
 				// 2 alerta: luminancia muito alta / cor clara
 				if egAtivo.Luminancia > cfg.LuminanciaMaxima {
 					listaAlertas = append(listaAlertas, AlertaFormatacao{
-						Pagina:    np,
-						Linha:     nl,
-						Descricao: fmt.Sprintf("[%-40.40s]: texto %s", fmt.Sprintf("Clarididade alta [%.2f]", egAtivo.Luminancia), achou),
+						Pagina:      np,
+						Linha:       nl,
+						Descricao:   fmt.Sprintf("Clarididade alta [%.2f]", egAtivo.Luminancia),
+						TrechoLinha: fmt.Sprintf("%s", achou),
 					})
 				}
 
 				//3 alerta : modo renderização invisivel
 				if egAtivo.RenderMode == 3 || egAtivo.RenderMode == 7 {
 					listaAlertas = append(listaAlertas, AlertaFormatacao{
-						Pagina:    np,
-						Linha:     nl,
-						Descricao: fmt.Sprintf("[%-40.40s]: texto %s", fmt.Sprintf("Modo Renderização  Invisivel [%d]", egAtivo.RenderMode), achou),
+						Pagina:      np,
+						Linha:       nl,
+						Descricao:   fmt.Sprintf("Modo Renderização  Invisivel [%d]", egAtivo.RenderMode),
+						TrechoLinha: fmt.Sprintf("%s", achou),
 					})
 				}
 
 				//4 alerta : transparencia
 				if egAtivo.CaPreenchimento < cfg.OpacidadeMinima || egAtivo.CaLinha < cfg.OpacidadeMinima {
 					listaAlertas = append(listaAlertas, AlertaFormatacao{
-						Pagina:    np,
-						Linha:     nl,
-						Descricao: fmt.Sprintf("[%-40.40s]: texto %s ", fmt.Sprintf("Texto Transparente [%.2f]", egAtivo.CaPreenchimento), achou),
+						Pagina:      np,
+						Linha:       nl,
+						Descricao:   fmt.Sprintf("Texto Transparente [%.2f]", egAtivo.CaPreenchimento),
+						TrechoLinha: fmt.Sprintf("%s", achou),
 					})
 				}
 
@@ -281,9 +306,10 @@ func BuscarTextoOcultoPDF(caminho string, params ...ParametrosAnalise) ([]Alerta
 				if area := pagina.AreaVisivel(); area != nil {
 					if !geometria.DentroAreaDeImpressao(x, y, area) {
 						listaAlertas = append(listaAlertas, AlertaFormatacao{
-							Pagina:    np,
-							Linha:     nl,
-							Descricao: fmt.Sprintf("[%-40.40s]: texto %s", fmt.Sprintf("Texto fora da área de impressão (%.2f, %.2f)", x, y), achou),
+							Pagina:      np,
+							Linha:       nl,
+							Descricao:   fmt.Sprintf("Texto fora da área de impressão (%.2f, %.2f)", x, y),
+							TrechoLinha: fmt.Sprintf("%s", achou),
 						})
 					}
 				}
@@ -291,27 +317,30 @@ func BuscarTextoOcultoPDF(caminho string, params ...ParametrosAnalise) ([]Alerta
 				// 6 alerta: escala horizontal colapsada (Tz)
 				if egAtivo.EscalaHorinzontal < cfg.EscalaHorizontalMinima {
 					listaAlertas = append(listaAlertas, AlertaFormatacao{
-						Pagina:    np,
-						Linha:     nl,
-						Descricao: fmt.Sprintf("[%-40.40s]: texto %s", fmt.Sprintf("Escala Horizontal [%.2f]", egAtivo.EscalaHorinzontal), achou),
+						Pagina:      np,
+						Linha:       nl,
+						Descricao:   fmt.Sprintf("Escala Horizontal [%.2f]", egAtivo.EscalaHorinzontal),
+						TrechoLinha: fmt.Sprintf("%s", achou),
 					})
 				}
 
 				// 7 alerta: clipping path de área zero
 				if egAtivo.ClipInvisivel {
 					listaAlertas = append(listaAlertas, AlertaFormatacao{
-						Pagina:    np,
-						Linha:     nl,
-						Descricao: fmt.Sprintf("[%-40.40s]: texto %s", "Clipping Path área zero", achou),
+						Pagina:      np,
+						Linha:       nl,
+						Descricao:   fmt.Sprintf("Clipping Path área zero [%v]", egAtivo.ClipInvisivel),
+						TrechoLinha: fmt.Sprintf("%s", achou),
 					})
 				}
 
 				// 8 alerta: espaçamento negativo extremo entre caracteres (Tc)
 				if egAtivo.CharSpacing < cfg.EspacamentoCaracteresMinimo {
 					listaAlertas = append(listaAlertas, AlertaFormatacao{
-						Pagina:    np,
-						Linha:     nl,
-						Descricao: fmt.Sprintf("[%-40.40s]: texto %s", fmt.Sprintf("Espaçamento negativo [%.2f Tc]", egAtivo.CharSpacing), achou),
+						Pagina:      np,
+						Linha:       nl,
+						Descricao:   fmt.Sprintf("Espaçamento negativo [%.2f Tc]", egAtivo.CharSpacing),
+						TrechoLinha: fmt.Sprintf("%s", achou),
 					})
 				}
 
@@ -357,9 +386,10 @@ func BuscarTextoOcultoPDF(caminho string, params ...ParametrosAnalise) ([]Alerta
 					for _, t := range textosNaPagina {
 						if t.X >= minX && t.X <= maxX && t.Y >= minY && t.Y <= maxY {
 							listaAlertas = append(listaAlertas, AlertaFormatacao{
-								Pagina:    t.Pagina,
-								Linha:     t.Linha,
-								Descricao: fmt.Sprintf("[%-40.40s]: texto [%s] coberto por retângulo na linha %d", "Oclusão Z-Order", t.Texto, nl),
+								Pagina:      t.Pagina,
+								Linha:       t.Linha,
+								Descricao:   "Oclusão Z-Order [texto coberto por retângulo]",
+								TrechoLinha: linha,
 							})
 						}
 					}
@@ -370,8 +400,8 @@ func BuscarTextoOcultoPDF(caminho string, params ...ParametrosAnalise) ([]Alerta
 	}
 	// verifica se modo debug habilitado
 
-	if cfg.Debug {
-		ImprimirAlertasTerminal(listaAlertas, true)
+	if cfg.GerarLog {
+		GerarRelatorioAlertas(listaAlertas, caminho)
 	}
 
 	return listaAlertas, nil

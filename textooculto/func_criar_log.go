@@ -7,20 +7,29 @@ import (
 	"strings"
 )
 
-// CriarArquivoLog cria um arquivo .log no diretório ./logs com base no nome do arquivo informado.
+// CriarArquivoLog cria um arquivo .log no diretório informado com base no nome do arquivo informado.
 // Retorna nil caso não seja possível criar o arquivo.
-func CriarArquivoLog(caminho string) *os.File {
+func CriarArquivoLog(diretorio string, nome string) (*os.File, error) {
 
-	nomeArquivo := strings.TrimSuffix(filepath.Base(caminho), filepath.Ext(filepath.Base(caminho))) + ".log"
+	err := os.MkdirAll(diretorio, 0o755)
 
-	fmt.Printf("\n Criando LOG: %s \n", nomeArquivo)
-
-	os.MkdirAll("./logs", 0o755)
-
-	arquivo, err := os.Create(filepath.Join("./logs", nomeArquivo))
 	if err != nil {
-		return nil
+		return nil, err
 	}
-	return arquivo
+
+	caminho := filepath.Join(
+		diretorio,
+		strings.TrimSuffix(nome, filepath.Ext(nome))+".log",
+	)
+
+	fmt.Printf("\n Criando Arquivo: %s \n", caminho)
+
+	arquivo, err := os.Create(caminho)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return arquivo, nil
 
 }

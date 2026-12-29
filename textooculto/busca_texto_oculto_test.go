@@ -107,8 +107,8 @@ func TestCriarArquivoLog(t *testing.T) {
 	tmpDir := t.TempDir()
 	t.Chdir(tmpDir)
 
-	f := CriarArquivoLog("/qualquer/caminho/documento.pdf")
-	if f == nil {
+	f, err := CriarArquivoLog("./qualquer/caminho/", "documento.pdf")
+	if err != nil {
 		t.Fatal("CriarArquivoLog retornou nil")
 	}
 	f.Close()

@@ -9,10 +9,6 @@ type AlertaFormatacao struct {
 	Linha int
 	// Descricao detalha o motivo do alerta e o trecho correspondente.
 	Descricao string
-	// TamanhoPt armazena o tamanho efetivo da fonte em pontos, quando aplicável.
-	TamanhoPt float64
-	// Luminancia armazena a luminância calculada da cor ativa (0.0 a 1.0).
-	Luminancia float64
 	// TrechoLinha guarda o trecho original da linha analisada, quando preenchido.
 	TrechoLinha string
 }

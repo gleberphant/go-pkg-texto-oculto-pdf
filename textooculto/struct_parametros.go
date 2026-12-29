@@ -26,7 +26,7 @@ func ParametrosPadrao() ParametrosAnalise {
 		OpacidadeMinima:             0.5,
 		EscalaHorizontalMinima:      20.0,
 		EspacamentoCaracteresMinimo: -2.0,
-		Debug:                       false,
 		GerarLog:                    true,
+		Debug:                       false,
 	}
 }
