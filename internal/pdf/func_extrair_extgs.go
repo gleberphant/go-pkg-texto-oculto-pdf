@@ -1,13 +1,15 @@
-package gotextoocultopdf
+package pdf
 
 import (
+	eg "github.com/gleberphant/go-pkg-texto-oculto-pdf/internal/estado_grafico"
+	estadografico "github.com/gleberphant/go-pkg-texto-oculto-pdf/internal/estado_grafico"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
 
-func extrairExtGState(arquivoPdf *model.Context, attrs *model.InheritedPageAttrs) map[string]extGState {
+func extrairExtGState(arquivoPdf *model.Context, attrs *model.InheritedPageAttrs) map[string]eg.ExtGState {
 
-	resultado := make(map[string]extGState)
+	resultado := make(map[string]eg.ExtGState)
 
 	if attrs == nil || attrs.Resources == nil {
 		return resultado
@@ -30,7 +32,7 @@ func extrairExtGState(arquivoPdf *model.Context, attrs *model.InheritedPageAttrs
 		}
 
 		// gs padrão
-		gs := extGState{
+		gs := estadografico.ExtGState{
 			CaLinha:         1.0,
 			CaPreenchimento: 1.0,
 		}

@@ -1,10 +1,11 @@
-package gotextoocultopdf
+package pdf
 
 import (
 	"context"
 	"fmt"
 	"io"
 
+	estadografico "github.com/gleberphant/go-pkg-texto-oculto-pdf/internal/estado_grafico"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
@@ -15,7 +16,7 @@ type Pagina struct {
 	PageDict      types.Dict
 	PageAttr      *model.InheritedPageAttrs
 	ConteudoBytes []byte
-	EGS           map[string]extGState
+	EGS           map[string]estadografico.ExtGState
 	MediaBox      *types.Rectangle
 	CropBox       *types.Rectangle
 }
@@ -28,7 +29,7 @@ func (p Pagina) AreaVisivel() *types.Rectangle {
 	return p.MediaBox
 }
 
-func carregarPagina(ctx context.Context, arquivoPdf *model.Context, np int) (*Pagina, error) {
+func CarregarPagina(ctx context.Context, arquivoPdf *model.Context, np int) (*Pagina, error) {
 	var pagina Pagina
 
 	//	fmt.Printf("\n Carregando pagina %d do arquivo %s", np, arquivoPdf.StatsFileName)
@@ -79,7 +80,7 @@ func carregarTodasPaginas(ctx context.Context, arquivoPdf *model.Context) ([]Pag
 
 	for np := 0; np < arquivoPdf.PageCount; np++ {
 
-		p, err := carregarPagina(ctx, arquivoPdf, np+1)
+		p, err := CarregarPagina(ctx, arquivoPdf, np+1)
 		if err != nil {
 			return nil, fmt.Errorf("\n Error ao carrregar página %d %s", np, err.Error())
 

@@ -1,5 +1,6 @@
-package gotextoocultopdf
+package alertas
 
+// AlertaFormatacao reexporta o tipo de alerta para os consumidores do pacote público.
 // AlertaFormatacao representa um indício de texto oculto ou suspeito encontrado em uma página do PDF.
 type AlertaFormatacao struct {
 	// Pagina é o índice (base 0) da página onde o alerta foi identificado.
@@ -14,4 +15,15 @@ type AlertaFormatacao struct {
 	Luminancia float64
 	// TrechoLinha guarda o trecho original da linha analisada, quando preenchido.
 	TrechoLinha string
+}
+
+// TextoAnalisado registra um texto desenhado na página e sua posição efetiva
+// para detecção posterior de oclusão Z-Order.
+type TextoAnalisado struct {
+	Texto      string
+	Linha      int
+	Pagina     int
+	X          float64
+	Y          float64
+	Luminancia float64
 }

@@ -1,13 +1,16 @@
-package gotextoocultopdf
+package textooculto
 
 import (
 	"bytes"
 	"context"
 	"fmt"
+
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/gleberphant/go-pkg-texto-oculto-pdf/internal/pdf"
 )
 
 // gerarPDFMinimo cria um arquivo PDF 1.4 válido com uma página, content stream e ExtGState opcional.
@@ -74,29 +77,29 @@ func TestNovoPdfStructECarregarPaginas(t *testing.T) {
 	caminho := gerarPDFMinimo(t, tmpDir, "valido.pdf", stream, "")
 
 	ctx := context.Background()
-	pdf, err := novoPdfStruct(ctx, caminho)
+	docPdf, err := pdf.NovoPdfStruct(ctx, caminho)
 	if err != nil {
-		t.Fatalf("novoPdfStruct() erro inesperado: %v", err)
+		t.Fatalf("NovoPdfStruct() erro inesperado: %v", err)
 	}
-	if pdf == nil || pdf.ArquivoModel == nil {
-		t.Fatalf("novoPdfStruct() retornou nil")
+	if docPdf == nil || docPdf.ArquivoModel == nil {
+		t.Fatalf("NovoPdfStruct() retornou nil")
 	}
-	if len(pdf.Paginas) != 1 {
-		t.Fatalf("len(pdf.Paginas) = %d, want 1", len(pdf.Paginas))
+	if len(docPdf.Paginas) != 1 {
+		t.Fatalf("len(docPdf.Paginas) = %d, want 1", len(docPdf.Paginas))
 	}
-	if len(pdf.Paginas[0].ConteudoBytes) == 0 {
+	if len(docPdf.Paginas[0].ConteudoBytes) == 0 {
 		t.Errorf("ConteudoBytes da pagina 1 esta vazio")
 	}
-	if area := pdf.Paginas[0].AreaVisivel(); area == nil || area.UR.X != 595 || area.UR.Y != 842 {
+	if area := docPdf.Paginas[0].AreaVisivel(); area == nil || area.UR.X != 595 || area.UR.Y != 842 {
 		t.Errorf("AreaVisivel() = %+v, want [0 0 595 842]", area)
 	}
 
-	if _, err := carregarPagina(ctx, pdf.ArquivoModel, 99); err == nil {
+	if _, err := pdf.CarregarPagina(ctx, docPdf.ArquivoModel, 99); err == nil {
 		t.Errorf("CarregarPagina(99) deveria retornar erro")
 	}
 
-	if _, err := novoPdfStruct(ctx, filepath.Join(tmpDir, "nao_existe.pdf")); err == nil {
-		t.Errorf("novoPdfStruct para arquivo inexistente deveria retornar erro")
+	if _, err := pdf.NovoPdfStruct(ctx, filepath.Join(tmpDir, "nao_existe.pdf")); err == nil {
+		t.Errorf("NovoPdfStruct para arquivo inexistente deveria retornar erro")
 	}
 }
 
@@ -277,7 +280,7 @@ func TestBuscarTextoOcultoPDF_DeslocamentoTStarETD(t *testing.T) {
 	}, "\n")
 
 	caminho := gerarPDFMinimo(t, tmpDir, "tstar.pdf", stream, "")
-	alertas, err := BuscarTextoOcultoPDF(caminho, false)
+	alertas, err := BuscarTextoOcultoPDF(caminho)
 	if err != nil {
 		t.Fatalf("BuscarTextoOcultoPDF() erro inesperado: %v", err)
 	}
@@ -295,4 +298,41 @@ func TestImprimirAlertasTerminal(t *testing.T) {
 
 	ImprimirAlertasTerminal(alertas, false)
 	ImprimirAlertasTerminal(alertas, true)
+}
+
+func TestBuscarTextoOcultoPDF_ParametrosPersonalizados(t *testing.T) {
+	tmpDir := prepararAmbiente(t)
+	stream := "BT\n/F1 6 Tf\n0.6 0.6 0.6 rg\n100 700 Td\n(Texto medio) Tj\nET"
+	caminho := gerarPDFMinimo(t, tmpDir, "custom.pdf", stream, "")
+
+	// Com os limiares padrão (fonte < 4, luminância > 0.8), não deve gerar alertas.
+	if alertasPadrao, err := BuscarTextoOcultoPDF(caminho); err != nil {
+		t.Fatalf("BuscarTextoOcultoPDF() padrão erro inesperado: %v", err)
+	} else if len(alertasPadrao) != 0 {
+		t.Fatalf("esperava 0 alertas com padrão, obteve: %+v", alertasPadrao)
+	}
+
+	// Em diretório limpo, GerarLog=false não deve criar o diretório logs.
+	tmpDirSemLog := prepararAmbiente(t)
+	caminhoSemLog := gerarPDFMinimo(t, tmpDirSemLog, "custom_semlog.pdf", stream, "")
+
+	// Com limiares mais restritivos e sem gerar log em disco, deve detectar fonte e claridade.
+	params := ParametrosPadrao()
+	params.TamanhoMinimoFonte = 8.0
+	params.LuminanciaMaxima = 0.5
+	params.GerarLog = false
+
+	alertasCustom, err := BuscarTextoOcultoPDF(caminhoSemLog, params)
+	if err != nil {
+		t.Fatalf("BuscarTextoOcultoPDF() custom erro inesperado: %v", err)
+	}
+	if !contemAlerta(alertasCustom, "Fonte Pequena") {
+		t.Errorf("esperava alerta de Fonte Pequena com TamanhoMinimoFonte=8.0, obteve: %+v", alertasCustom)
+	}
+	if !contemAlerta(alertasCustom, "Clarididade alta") {
+		t.Errorf("esperava alerta de Clarididade alta com LuminanciaMaxima=0.5, obteve: %+v", alertasCustom)
+	}
+	if _, err := os.Stat(filepath.Join(tmpDirSemLog, "logs")); !os.IsNotExist(err) {
+		t.Errorf("não deveria criar diretório logs quando GerarLog=false")
+	}
 }

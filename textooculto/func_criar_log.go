@@ -1,4 +1,4 @@
-package gotextoocultopdf
+package textooculto
 
 import (
 	"fmt"

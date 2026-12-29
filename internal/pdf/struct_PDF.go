@@ -1,4 +1,4 @@
-package gotextoocultopdf
+package pdf
 
 import (
 	"context"
@@ -8,12 +8,12 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
 
-type pdfStruct struct {
+type PdfStruct struct {
 	ArquivoModel *model.Context
 	Paginas      []Pagina
 }
 
-func novoPdfStruct(ctx context.Context, caminho string) (*pdfStruct, error) {
+func NovoPdfStruct(ctx context.Context, caminho string) (*PdfStruct, error) {
 
 	arquivo, err := api.ReadContextFile(ctx, caminho)
 	if err != nil {
@@ -25,7 +25,7 @@ func novoPdfStruct(ctx context.Context, caminho string) (*pdfStruct, error) {
 		return nil, fmt.Errorf("error ao ler páginas do PDF : %w", err)
 	}
 
-	return &pdfStruct{
+	return &PdfStruct{
 		ArquivoModel: arquivo,
 		Paginas:      paginas,
 	}, nil
