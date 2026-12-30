@@ -1,3 +1,10 @@
+/*
+Pacote: go-pkg-texto-oculto-pdf (internal/geometria)
+Desenvolvedor: HANDERSON GLEBER DE LIMA CAVALCANTI
+Descrição do pacote: Biblioteca para detecção de texto oculto, disfarçado ou suspeito de prompt injection em arquivos PDF.
+Descrição do arquivo: Testes unitários para matrizes afins, transformação de retângulos e limites de impressão.
+*/
+
 package geometria
 
 import (

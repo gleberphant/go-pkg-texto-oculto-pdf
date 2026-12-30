@@ -1,3 +1,10 @@
+/*
+Pacote: go-pkg-texto-oculto-pdf (internal/pdf)
+Desenvolvedor: HANDERSON GLEBER DE LIMA CAVALCANTI
+Descrição do pacote: Biblioteca para detecção de texto oculto, disfarçado ou suspeito de prompt injection em arquivos PDF.
+Descrição do arquivo: Testes unitários para área visível da página (CropBox/MediaBox) e leitura de números do PDF.
+*/
+
 package pdf
 
 import (

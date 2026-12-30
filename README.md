@@ -2,14 +2,14 @@
 
 Pacote Go para detecção de texto oculto, disfarçado ou potencialmente usado para *prompt injection* em documentos PDF.
 
-A biblioteca analisa o *content stream* de cada página acompanhando a máquina de estados gráficos do PDF (matrizes de transformação, fonte, cores, transparência, *clipping path* e ordem de desenho) e retorna uma lista de alertas com página, linha e descrição.
+A biblioteca analisa o *content stream* de cada página acompanhando a máquina de estados gráficos do PDF (pilha `q`/`Q`, matrizes de transformação `cm`/`Tm`, fonte, cores, transparência, *clipping path*, retângulos de fundo e ordem de desenho) e retorna uma lista de alertas com página, linha, descrição e trecho correspondente.
 
 ## Técnicas detectadas
 
 Os limiares abaixo correspondem aos valores padrão de `ParametrosPadrao()` e podem ser customizados via `ParametrosAnalise`:
 
 - **Fonte muito pequena:** tamanho nominal ou efetivo (após `cm` / `Tm`) menor que `3.0pt` (`TamanhoMinimoFonte`).
-- **Cor clara / baixo contraste:** luminância acima de `0.8` (`LuminanciaMaxima`) em espaços de cor RGB (`rg`/`RG`), CMYK (`k`/`K`) ou escala de cinza (`g`/`G`).
+- **Baixo contraste (WCAG 2.1):** razão de contraste inferior a `1.5:1` (`ContrasteMinimo`) entre a cor do texto (RGB `rg`/`RG`, CMYK `k`/`K` ou escala de cinza `g`/`G`) e a cor de fundo na posição `(x, y)` (papel branco por padrão ou retângulos preenchidos desenhados anteriormente, com suporte a *alpha blending*).
 - **Modo de renderização invisível:** operadores `3 Tr` (invisível) e `7 Tr` (recorte sem preenchimento/contorno).
 - **Transparência excessiva:** opacidade de preenchimento (`ca`) ou contorno (`CA`) inferior a `0.5` (`OpacidadeMinima`) via `ExtGState` (`gs`).
 - **Texto fora da área visível:** coordenadas finais fora do `CropBox` (ou `MediaBox`).
@@ -32,21 +32,21 @@ go get github.com/gleberphant/go-pkg-texto-oculto-pdf
 package main
 
 import (
+	"fmt"
 	"log"
 
 	"github.com/gleberphant/go-pkg-texto-oculto-pdf/textooculto"
 )
 
 func main() {
-	// caminho absoluto para o arquivo;
-	// no exemplo considera que document.pdf está na mesma pasta do programa
 	alertas, err := textooculto.BuscarTextoOcultoPDF("documento.pdf")
 	if err != nil {
 		log.Fatalf("erro ao analisar PDF: %v", err)
 	}
 
-	// debug=false exibe todos os alertas; debug=true filtra apenas tags [PI-XX]
-	textooculto.ImprimirAlertasTerminal(alertas, false)
+	for _, a := range alertas {
+		fmt.Printf("[Página %d | Linha %d] %s (%s)\n", a.Pagina, a.Linha, a.Descricao, a.TrechoLinha)
+	}
 }
 ```
 
@@ -55,9 +55,8 @@ func main() {
 ```go
 params := textooculto.ParametrosPadrao()
 params.TamanhoMinimoFonte = 6.0
-params.LuminanciaMaxima = 0.7
-params.GerarLog = false // evita gravar arquivos .log em disco
-params.Debug = true     // imprime alertas filtrados ([PI-XX]) no terminal
+params.ContrasteMinimo = 3.0
+params.Debug = true // gera arquivos .debug no diretório debug/
 
 alertas, err := textooculto.BuscarTextoOcultoPDF("documento.pdf", params)
 ```
@@ -67,12 +66,14 @@ alertas, err := textooculto.BuscarTextoOcultoPDF("documento.pdf", params)
 | Campo | Tipo | Padrão (`ParametrosPadrao()`) | Descrição |
 | :--- | :--- | :--- | :--- |
 | `TamanhoMinimoFonte` | `float64` | `3.0` | Tamanho mínimo da fonte (em pontos) antes de gerar alerta. |
-| `LuminanciaMaxima` | `float64` | `0.8` | Luminância máxima (`0.0` a `1.0`) antes de alertar cor clara demais. |
+| `LuminanciaMaxima` | `float64` | `0.8` | Limiar de luminância mantido para compatibilidade de configuração. |
+| `ContrasteMinimo` | `float64` | `1.5` | Razão de contraste mínima WCAG 2.1 (`1.0` a `21.0`) entre texto e fundo. |
 | `OpacidadeMinima` | `float64` | `0.5` | Alpha mínimo (`ca`/`CA`) antes de alertar transparência (e limiar de opacidade para oclusão Z-Order). |
 | `EscalaHorizontalMinima` | `float64` | `20.0` | Escala horizontal mínima (`Tz`, em %) antes de alertar texto colapsado. |
 | `EspacamentoCaracteresMinimo` | `float64` | `-2.0` | Menor valor aceito de `Tc` antes de alertar espaçamento negativo extremo. |
-| `Debug` | `bool` | `false` | Quando `true`, imprime os alertas no terminal ao final da análise. |
-| `GerarLog` | `bool` | `true` | Quando `true`, grava arquivos de log do *content stream* e da análise no disco. |
+| `Debug` | `bool` | `false` | Quando `true`, grava arquivos `.debug` em `debug/` (`ComandosEncontrados-*.debug` e `Prova-*.debug`). |
+| `LogComandosEncontrados` | `*os.File` | `nil` | Arquivo opcional para registrar comandos gráficos encontrados. |
+| `LogVersaoPdfEmTxt` | `*os.File` | `nil` | Arquivo opcional para registrar o *content stream* extraído linha a linha. |
 
 ### Estrutura de retorno
 
@@ -83,8 +84,6 @@ type AlertaFormatacao struct {
 	Pagina      int
 	Linha       int
 	Descricao   string
-	TamanhoPt   float64
-	Luminancia  float64
 	TrechoLinha string
 }
 ```

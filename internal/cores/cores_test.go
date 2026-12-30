@@ -1,3 +1,10 @@
+/*
+Pacote: go-pkg-texto-oculto-pdf (internal/cores)
+Desenvolvedor: HANDERSON GLEBER DE LIMA CAVALCANTI
+Descrição do pacote: Biblioteca para detecção de texto oculto, disfarçado ou suspeito de prompt injection em arquivos PDF.
+Descrição do arquivo: Testes unitários para conversão de cores CMYK/RGB, luminância e cálculo de razão de contraste.
+*/
+
 package cores
 
 import (
@@ -59,5 +66,20 @@ func TestLuminanciaCMYK(t *testing.T) {
 	}
 	if got := LuminanciaCMYK(0, 0, 0, 1); !geometria.QuaseIgual(got, 0.0, 1e-6) {
 		t.Errorf("LuminanciaCMYK(preto) = %v, want 0.0", got)
+	}
+}
+
+func TestRazaoContraste(t *testing.T) {
+	branco := LuminanciaRelativa(1, 1, 1)
+	preto := LuminanciaRelativa(0, 0, 0)
+
+	if got := RazaoContraste(branco, branco); !geometria.QuaseIgual(got, 1.0, 1e-6) {
+		t.Errorf("RazaoContraste(branco, branco) = %v, want 1.0", got)
+	}
+	if got := RazaoContraste(branco, preto); !geometria.QuaseIgual(got, 21.0, 1e-6) {
+		t.Errorf("RazaoContraste(branco, preto) = %v, want 21.0", got)
+	}
+	if got := RazaoContraste(preto, branco); !geometria.QuaseIgual(got, 21.0, 1e-6) {
+		t.Errorf("RazaoContraste(preto, branco) = %v, want 21.0", got)
 	}
 }

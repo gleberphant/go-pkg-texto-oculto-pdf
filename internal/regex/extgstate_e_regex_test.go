@@ -1,3 +1,10 @@
+/*
+Pacote: go-pkg-texto-oculto-pdf (internal/regex)
+Desenvolvedor: HANDERSON GLEBER DE LIMA CAVALCANTI
+Descrição do pacote: Biblioteca para detecção de texto oculto, disfarçado ou suspeito de prompt injection em arquivos PDF.
+Descrição do arquivo: Testes unitários para as expressões regulares de operadores do content stream do PDF.
+*/
+
 package regex
 
 import (
@@ -42,25 +49,25 @@ func TestRegexOperadoresPDF(t *testing.T) {
 
 	t.Run("matrizes e estado", func(t *testing.T) {
 		if m := RegexCTM.FindStringSubmatch("1 0 0 1 10 20 cm"); len(m) < 7 {
-			t.Errorf("reCTM falhou: %#v", m)
+			t.Errorf("regexCTM falhou: %#v", m)
 		}
 		if m := RegexTextMatrix.FindStringSubmatch("0.5 0 0 0.5 100 200 Tm"); len(m) < 7 {
-			t.Errorf("reTextMatrix falhou: %#v", m)
+			t.Errorf("regexTextMatrix falhou: %#v", m)
 		}
 		if m := RegexTextMove.FindStringSubmatch("10 -15 TD"); len(m) < 4 {
-			t.Errorf("reTextMove falhou: %#v", m)
+			t.Errorf("regexTextMove falhou: %#v", m)
 		}
 		if m := RegexExtGState.FindStringSubmatch("/GS1 gs"); len(m) < 2 || m[1] != "GS1" {
-			t.Errorf("reExtGState falhou: %#v", m)
+			t.Errorf("regexExtGState falhou: %#v", m)
 		}
 		if m := RegexRect.FindStringSubmatch("10 20 100 50 re"); len(m) < 5 {
-			t.Errorf("reRect falhou: %#v", m)
+			t.Errorf("regexRect falhou: %#v", m)
 		}
 		if !RegexClipPath.MatchString("W*") {
-			t.Errorf("reClipPath nao casou com 'W*'")
+			t.Errorf("regexClipPath nao casou com 'W*'")
 		}
 		if !RegexFillPath.MatchString("f") {
-			t.Errorf("reFillPath nao casou com 'f'")
+			t.Errorf("regexFillPath nao casou com 'f'")
 		}
 	})
 }

@@ -1,3 +1,10 @@
+/*
+Pacote: go-pkg-texto-oculto-pdf (internal/estado_grafico)
+Desenvolvedor: HANDERSON GLEBER DE LIMA CAVALCANTI
+Descrição do pacote: Biblioteca para detecção de texto oculto, disfarçado ou suspeito de prompt injection em arquivos PDF.
+Descrição do arquivo: Testes unitários para o estado gráfico padrão, posicionamento de texto e tamanho efetivo de fonte.
+*/
+
 package estadografico
 
 import (

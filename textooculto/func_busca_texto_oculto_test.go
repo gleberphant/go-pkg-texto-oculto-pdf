@@ -1,3 +1,10 @@
+/*
+Pacote: go-pkg-texto-oculto-pdf (textooculto)
+Desenvolvedor: HANDERSON GLEBER DE LIMA CAVALCANTI
+Descrição do pacote: Biblioteca para detecção de texto oculto, disfarçado ou suspeito de prompt injection em arquivos PDF.
+Descrição do arquivo: Testes de integração e unitários para BuscarTextoOcultoPDF, contraste, parâmetros customizados e logs.
+*/
+
 package textooculto
 
 import (
@@ -103,18 +110,18 @@ func TestNovoPdfStructECarregarPaginas(t *testing.T) {
 	}
 }
 
-func TestCriarArquivoLog(t *testing.T) {
+func TestCriarArquivoDebug(t *testing.T) {
 	tmpDir := t.TempDir()
 	t.Chdir(tmpDir)
 
-	f, err := CriarArquivoLog("./qualquer/caminho/", "documento.pdf")
+	f, err := criarArquivoDebug("documento.pdf")
 	if err != nil {
-		t.Fatal("CriarArquivoLog retornou nil")
+		t.Fatalf("criarArquivoDebug() erro inesperado: %v", err)
 	}
 	f.Close()
 
-	if _, err := os.Stat(filepath.Join(tmpDir, "logs", "documento.log")); err != nil {
-		t.Errorf("arquivo de log esperado nao foi criado: %v", err)
+	if _, err := os.Stat(filepath.Join(tmpDir, "debug", "documento.debug")); err != nil {
+		t.Errorf("arquivo de debug esperado nao foi criado: %v", err)
 	}
 }
 
@@ -170,17 +177,22 @@ func TestBuscarTextoOcultoPDF_Deteccoes(t *testing.T) {
 		{
 			name:       "cor RGB muito clara",
 			stream:     "BT\n/F1 12 Tf\n0.98 0.98 0.98 rg\n100 700 Td\n(quase branco) Tj\nET",
-			wantAlerta: "Clarididade alta",
+			wantAlerta: "Baixo contraste",
 		},
 		{
 			name:       "cor CMYK muito clara",
 			stream:     "BT\n/F1 12 Tf\n0 0 0 0.05 k\n100 700 Td\n(cmyk claro) Tj\nET",
-			wantAlerta: "Clarididade alta",
+			wantAlerta: "Baixo contraste",
 		},
 		{
 			name:       "escala de cinza clara",
 			stream:     "BT\n/F1 12 Tf\n0.95 g\n100 700 Td\n(cinza claro) Tj\nET",
-			wantAlerta: "Clarididade alta",
+			wantAlerta: "Baixo contraste",
+		},
+		{
+			name:       "texto escuro sobre fundo escuro",
+			stream:     "0 0 0 rg\n80 680 200 40 re\nf\nBT\n/F1 12 Tf\n0.1 0.1 0.1 rg\n100 700 Td\n(escuro no escuro) Tj\nET",
+			wantAlerta: "Baixo contraste",
 		},
 		{
 			name:       "modo renderizacao invisivel 3 Tr",
@@ -290,49 +302,150 @@ func TestBuscarTextoOcultoPDF_DeslocamentoTStarETD(t *testing.T) {
 	}
 }
 
-func TestImprimirAlertasTerminal(t *testing.T) {
-	alertas := []AlertaFormatacao{
-		{Pagina: 0, Linha: 1, Descricao: "[PI-01] Alerta filtrado"},
-		{Pagina: 0, Linha: 2, Descricao: "Outro alerta"},
-	}
-
-	ImprimirAlertasTerminal(alertas, false)
-	ImprimirAlertasTerminal(alertas, true)
-}
-
 func TestBuscarTextoOcultoPDF_ParametrosPersonalizados(t *testing.T) {
 	tmpDir := prepararAmbiente(t)
 	stream := "BT\n/F1 6 Tf\n0.6 0.6 0.6 rg\n100 700 Td\n(Texto medio) Tj\nET"
 	caminho := gerarPDFMinimo(t, tmpDir, "custom.pdf", stream, "")
 
-	// Com os limiares padrão (fonte < 4, luminância > 0.8), não deve gerar alertas.
+	// Com os limiares padrão (fonte < 3, contraste < 1.5), não deve gerar alertas.
 	if alertasPadrao, err := BuscarTextoOcultoPDF(caminho); err != nil {
 		t.Fatalf("BuscarTextoOcultoPDF() padrão erro inesperado: %v", err)
 	} else if len(alertasPadrao) != 0 {
 		t.Fatalf("esperava 0 alertas com padrão, obteve: %+v", alertasPadrao)
 	}
 
-	// Em diretório limpo, GerarLog=false não deve criar o diretório logs.
-	tmpDirSemLog := prepararAmbiente(t)
-	caminhoSemLog := gerarPDFMinimo(t, tmpDirSemLog, "custom_semlog.pdf", stream, "")
+	// Em diretório limpo, Debug=false não deve criar o diretório debug.
+	tmpDirSemDebug := prepararAmbiente(t)
+	caminhoSemDebug := gerarPDFMinimo(t, tmpDirSemDebug, "custom_semdebug.pdf", stream, "")
 
-	// Com limiares mais restritivos e sem gerar log em disco, deve detectar fonte e claridade.
+	// Com limiares mais restritivos e Debug=false, deve detectar fonte e baixo contraste sem gravar arquivos .debug.
 	params := ParametrosPadrao()
 	params.TamanhoMinimoFonte = 8.0
-	params.LuminanciaMaxima = 0.5
-	params.GerarLog = false
+	params.ContrasteMinimo = 3.0
+	params.Debug = false
 
-	alertasCustom, err := BuscarTextoOcultoPDF(caminhoSemLog, params)
+	alertasCustom, err := BuscarTextoOcultoPDF(caminhoSemDebug, params)
 	if err != nil {
 		t.Fatalf("BuscarTextoOcultoPDF() custom erro inesperado: %v", err)
 	}
 	if !contemAlerta(alertasCustom, "Fonte Pequena") {
 		t.Errorf("esperava alerta de Fonte Pequena com TamanhoMinimoFonte=8.0, obteve: %+v", alertasCustom)
 	}
-	if !contemAlerta(alertasCustom, "Clarididade alta") {
-		t.Errorf("esperava alerta de Clarididade alta com LuminanciaMaxima=0.5, obteve: %+v", alertasCustom)
+	if !contemAlerta(alertasCustom, "Baixo contraste") {
+		t.Errorf("esperava alerta de Baixo contraste com ContrasteMinimo=3.0, obteve: %+v", alertasCustom)
 	}
-	if _, err := os.Stat(filepath.Join(tmpDirSemLog, "logs")); !os.IsNotExist(err) {
-		t.Errorf("não deveria criar diretório logs quando GerarLog=false")
+	if _, err := os.Stat(filepath.Join(tmpDirSemDebug, "debug")); !os.IsNotExist(err) {
+		t.Errorf("não deveria criar diretório debug quando Debug=false")
+	}
+}
+
+func TestBuscarTextoOcultoPDF_ModoDebug(t *testing.T) {
+	tmpDir := prepararAmbiente(t)
+	stream := "BT\n/F1 12 Tf\n0 0 0 rg\n100 700 Td\n(Texto debug) Tj\nET"
+	caminho := gerarPDFMinimo(t, tmpDir, "amostra.pdf", stream, "")
+
+	params := ParametrosPadrao()
+	params.Debug = true
+
+	if _, err := BuscarTextoOcultoPDF(caminho, params); err != nil {
+		t.Fatalf("BuscarTextoOcultoPDF() debug erro inesperado: %v", err)
+	}
+
+	arquivosEsperados := []string{
+		filepath.Join(tmpDir, "debug", "ComandosEncontrados-amostra.debug"),
+		filepath.Join(tmpDir, "debug", "Prova-amostra.debug"),
+	}
+	for _, arq := range arquivosEsperados {
+		info, err := os.Stat(arq)
+		if err != nil {
+			t.Errorf("arquivo de debug esperado não foi criado (%s): %v", arq, err)
+			continue
+		}
+		if info.Size() == 0 {
+			t.Errorf("arquivo de debug criado está vazio: %s", arq)
+		}
+	}
+}
+
+func TestBuscarTextoOcultoPDF_TextoBrancoSobreFundoEscuro(t *testing.T) {
+	tmpDir := prepararAmbiente(t)
+
+	stream := strings.Join([]string{
+		"0 0 0.4 rg",
+		"80 680 200 40 re",
+		"f",
+		"BT",
+		"/F1 12 Tf",
+		"1 1 1 rg",
+		"100 700 Td",
+		"(Texto branco legivel sobre fundo azul escuro) Tj",
+		"ET",
+	}, "\n")
+
+	caminho := gerarPDFMinimo(t, tmpDir, "branco_sobre_escuro.pdf", stream, "")
+	alertas, err := BuscarTextoOcultoPDF(caminho)
+	if err != nil {
+		t.Fatalf("BuscarTextoOcultoPDF() erro inesperado: %v", err)
+	}
+	if len(alertas) != 0 {
+		t.Errorf("esperava 0 alertas para texto branco sobre fundo escuro, obteve: %+v", alertas)
+	}
+}
+
+func TestBuscarTextoOcultoPDF_TextoBrancoSobreFundoBrancoExplicito(t *testing.T) {
+	tmpDir := prepararAmbiente(t)
+
+	stream := strings.Join([]string{
+		"1 1 1 rg",
+		"80 680 200 40 re",
+		"f",
+		"BT",
+		"/F1 12 Tf",
+		"1 1 1 rg",
+		"100 700 Td",
+		"(Texto branco camuflado em retangulo branco) Tj",
+		"ET",
+	}, "\n")
+
+	caminho := gerarPDFMinimo(t, tmpDir, "branco_sobre_branco.pdf", stream, "")
+	alertas, err := BuscarTextoOcultoPDF(caminho)
+	if err != nil {
+		t.Fatalf("BuscarTextoOcultoPDF() erro inesperado: %v", err)
+	}
+	if !contemAlerta(alertas, "Baixo contraste") {
+		t.Errorf("esperava alerta de Baixo contraste para texto branco sobre retângulo branco, obteve: %+v", alertas)
+	}
+}
+
+func TestBuscarTextoOcultoPDF_ContrasteFundoSemitransparente(t *testing.T) {
+	tmpDir := prepararAmbiente(t)
+
+	// Fundo preto (0,0,0) coberto por retângulo branco com alpha 0.5 resulta em cinza (0.5, 0.5, 0.5).
+	// Texto cinza (0.5, 0.5, 0.5) sobre esse fundo blended tem contraste 1.0:1 e deve gerar alerta.
+	stream := strings.Join([]string{
+		"0 0 0 rg",
+		"80 680 200 40 re",
+		"f",
+		"/GS1 gs",
+		"1 1 1 rg",
+		"80 680 200 40 re",
+		"f",
+		"/GS2 gs",
+		"BT",
+		"/F1 12 Tf",
+		"0.5 0.5 0.5 rg",
+		"100 700 Td",
+		"(Texto camuflado no fundo semitransparente) Tj",
+		"ET",
+	}, "\n")
+
+	extGState := "/GS1 << /ca 0.5 /CA 1.0 >> /GS2 << /ca 1.0 /CA 1.0 >>"
+	caminho := gerarPDFMinimo(t, tmpDir, "fundo_alpha.pdf", stream, extGState)
+	alertas, err := BuscarTextoOcultoPDF(caminho)
+	if err != nil {
+		t.Fatalf("BuscarTextoOcultoPDF() erro inesperado: %v", err)
+	}
+	if !contemAlerta(alertas, "Baixo contraste") {
+		t.Errorf("esperava alerta de Baixo contraste com alpha blending de fundo, obteve: %+v", alertas)
 	}
 }
