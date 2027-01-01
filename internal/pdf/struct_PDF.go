@@ -28,12 +28,12 @@ type PdfStruct struct {
 func NovoPdfStruct(ctx context.Context, caminho string) (*PdfStruct, error) {
 	arquivo, err := api.ReadContextFile(ctx, caminho)
 	if err != nil {
-		return nil, fmt.Errorf("error ao ler arquivo PDF : %w", err)
+		return nil, fmt.Errorf("[ReadContextFile] error ao ler arquivo PDF : %w", err)
 	}
 
 	paginas, err := carregarTodasPaginas(ctx, arquivo)
 	if err != nil {
-		return nil, fmt.Errorf("error ao ler páginas do PDF : %w", err)
+		return nil, fmt.Errorf("[carregarTodasPaginas] error ao ler páginas do PDF : %w", err)
 	}
 
 	return &PdfStruct{
